@@ -10,12 +10,17 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
 
       - name: Unzip project
         run: unzip -o collection-native-v0.1.zip
+
+      - name: Fix Android source code
+        run: |
+          find collection-native -name '*.java' -exec sed -i 's/\bTYPE_NUMBER_FLAG_SIGN\b/TYPE_NUMBER_FLAG_SIGNED/g' {} +
 
       - uses: actions/setup-java@v4
         with:
@@ -28,7 +33,7 @@ jobs:
 
       - name: Build APK
         working-directory: collection-native
-        run: gradle :app:assembleDebug --stacktrace
+        run: gradle :app:assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
