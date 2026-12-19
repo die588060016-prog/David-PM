@@ -1,27 +1,35 @@
-name: Build Collection Atlas v0.4
+name: Build Collection Atlas v0.5.1
+
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'collection-native-v0.4.zip'
+      - 'collection-native-v0.5.1.zip'
       - '.github/workflows/build-apk.yml'
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+
     steps:
       - uses: actions/checkout@v4
+
       - name: Unzip project
-        run: unzip -o collection-native-v0.4.zip
+        run: unzip -o collection-native-v0.5.1.zip
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Prepare persistent signing key
         env:
           KEY_B64: ${{ secrets.ATLAS_KEYSTORE_B64 }}
@@ -29,25 +37,29 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$KEY_B64" || -z "$ATLAS_KEY_PASSWORD" ]]; then
-            echo '::error::Set ATLAS_KEYSTORE_B64 and ATLAS_KEY_PASSWORD first. Never use a new random signing key for an update.'
+            echo 'Signing secrets missing'
             exit 1
           fi
           umask 077
           printf '%s' "$KEY_B64" | base64 --decode > "$RUNNER_TEMP/atlas.p12"
+
       - name: Build signed APK
         working-directory: collection-native
         env:
           ATLAS_KEYSTORE_PATH: ${{ runner.temp }}/atlas.p12
           ATLAS_KEY_PASSWORD: ${{ secrets.ATLAS_KEY_PASSWORD }}
         run: gradle :app:assembleRelease --console=plain
+
       - name: Verify APK signature
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs collection-native/app/build/outputs/apk/release/app-release.apk
+
       - uses: actions/upload-artifact@v4
         with:
-          name: My-Collection-v0.4-APK
+          name: My-Collection-v0.5.1-APK
           path: collection-native/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
       - name: Remove temporary key
         if: always()
         run: rm -f "$RUNNER_TEMP/atlas.p12"
